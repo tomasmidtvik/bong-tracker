@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bong-tracker – lørdag 26. desember 2026</title>
+<style>
+:root{
+  --bg:#f4f6f8;--card:#ffffff;--text:#14171c;--muted:#4a5260;--border:#b9c0ca;
+  --won:#0b6b2e;--won-bg:#e2f3e7;--lost:#a3141c;--lost-bg:#fbe5e6;
+  --live:#6e4300;--live-bg:#fff1cf;--pend:#3d4552;--pend-bg:#eceff3;
+  --accent:#1846c2;--focus:#1846c2;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#111317;--card:#1b1e24;--text:#eef0f3;--muted:#b7bdc7;--border:#454c57;
+    --won:#86e3a3;--won-bg:#16301f;--lost:#ffa3a8;--lost-bg:#3b1a1d;
+    --live:#ffd68a;--live-bg:#3a2d10;--pend:#cfd5de;--pend-bg:#2a2f37;
+    --accent:#9db8ff;--focus:#9db8ff;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
+.wrap{max-width:1100px;margin:0 auto;padding:1rem}
+.skip{position:absolute;left:-9999px}
+.skip:focus{left:1rem;top:1rem;background:var(--card);padding:.5rem 1rem;z-index:10}
+h1{font-size:1.6rem;margin:.2rem 0}
+h2{font-size:1.3rem;margin:2rem 0 .75rem}
+h3{font-size:1.1rem;margin:0}
+p{margin:.4rem 0}
+.muted{color:var(--muted)}
+a{color:var(--accent)}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+button{font:inherit;padding:.45rem .9rem;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--text);cursor:pointer;min-height:44px}
+button:hover{border-color:var(--accent)}
+button[aria-pressed="true"]{background:var(--live-bg);border-color:var(--live)}
+.toolbar{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.75rem 0}
+.statusline{padding:.6rem .8rem;border-radius:8px;background:var(--card);border:1px solid var(--border)}
+.statusline.err{border-color:var(--lost);background:var(--lost-bg)}
+.totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:.75rem;margin-top:.75rem}
+.tot{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:.7rem .9rem}
+.tot strong{display:block;font-size:1.3rem}
+.coupon{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:1rem;margin-bottom:1rem}
+.coupon-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5rem;align-items:center;margin-bottom:.5rem}
+.badge{display:inline-block;font-weight:700;padding:.2rem .6rem;border-radius:999px;border:1px solid currentColor;white-space:nowrap}
+.s-won{color:var(--won);background:var(--won-bg)}
+.s-lost{color:var(--lost);background:var(--lost-bg)}
+.s-live-yes{color:var(--won);background:var(--won-bg)}
+.s-live-no{color:var(--live);background:var(--live-bg)}
+.s-pending{color:var(--pend);background:var(--pend-bg)}
+.s-off{color:var(--muted);background:transparent}
+.meta{display:flex;flex-wrap:wrap;gap:1rem;align-items:center;margin:.5rem 0}
+.meta label{display:flex;gap:.4rem;align-items:center}
+input[type=number]{font:inherit;width:5.5rem;padding:.3rem .4rem;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);min-height:36px}
+input[type=checkbox]{width:1.2rem;height:1.2rem}
+select{font:inherit;padding:.3rem;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);min-height:36px}
+.table-scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+caption{text-align:left;position:absolute;left:-9999px}
+th,td{text-align:left;padding:.45rem .5rem;border-bottom:1px solid var(--border);vertical-align:middle}
+th{font-size:.9rem;color:var(--muted)}
+tr.off td{opacity:.6}
+.score{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
+.matches{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:.75rem}
+.match{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:.8rem}
+.match .big{font-size:1.8rem;font-weight:800;font-variant-numeric:tabular-nums;margin:.2rem 0}
+fieldset{border:1px solid var(--border);border-radius:8px;margin:.6rem 0 0;padding:.5rem .6rem}
+legend{font-size:.9rem;padding:0 .3rem}
+.manual-grid{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin-top:.4rem}
+.manual-grid label{display:flex;flex-direction:column;font-size:.85rem}
+.manual-grid input{width:4.5rem}
+.hidden{display:none}
+footer{margin:2.5rem 0 1rem;font-size:.9rem}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<a class="skip" href="#kuponger">Hopp til kupongene</a>
+<div class="wrap">
+<header>
+  <h1>Bong-tracker</h1>
+  <p class="muted">Lørdag 26. desember 2026 · Premier League (2. juledag)</p>
+  <div class="toolbar">
+    <button type="button" id="refreshBtn">Oppdater nå</button>
+    <button type="button" id="pauseBtn" aria-pressed="false">Pause automatisk oppdatering</button>
+    <button type="button" id="resetBtn">Tilbakestill odds og innsats</button>
+  </div>
+  <p id="statusLine" class="statusline" role="status">Henter livescore …</p>
+  <div class="totals" aria-label="Oppsummering">
+    <div class="tot"><span class="muted">Total innsats</span><strong id="totStake">–</strong></div>
+    <div class="tot"><span class="muted">Mulig utbetaling (kuponger som lever)</span><strong id="totLive">–</strong></div>
+    <div class="tot"><span class="muted">Vunnet så langt</span><strong id="totWon">–</strong></div>
+  </div>
+</header>
+
+<main>
+  <h2 id="kuponger">Kuponger</h2>
+  <p class="muted">Oddsen er forhåndsutfylt med markedsodds fra analysen. Skriv inn de faktiske oddsene fra Norsk Tipping, så regnes utbetalingen riktig. Endringene lagres i denne nettleseren.</p>
+  <div id="coupons"></div>
+
+  <h2 id="kamper">Kamper</h2>
+  <p class="muted">Hvis live-dataene stopper eller viser feil, kan du registrere stillingen selv under «Manuell registrering» på hver kamp.</p>
+  <div id="matches" class="matches"></div>
+</main>
+
+<div id="announcer" class="skip" aria-live="polite"></div>
+
+<footer class="muted">
+  <p>Livescore hentes fra ESPNs åpne resultat-API omtrent hvert minutt. Det kan ligge litt etter TV-bildet. Endelig oppgjør er alltid det Norsk Tipping viser.</p>
+  <p>Spill bare for penger du har råd til å tape. Hjelpelinjen for spilleavhengige: 800 800 40.</p>
+</footer>
+</div>
+
+<script>
+"use strict";
+const DATE = "20261226";
+const REFRESH_SECONDS = 60;
+const STORE_KEY = "bong-tracker-2026-12-26";
+const LEAGUE_NAMES = {"nor.1":"Eliteserien","eng.1":"Premier League","esp.1":"La Liga","ger.1":"Bundesliga","ita.1":"Serie A","fra.1":"Ligue 1"};
+
+const MATCHES = {
+  everton: {lg:"eng.1", home:"Everton",    away:"Sunderland",  time:"16:00", hk:["everton"],               ak:["sunderland"]},
+  fulham:  {lg:"eng.1", home:"Fulham",     away:"Brighton",    time:"16:00", hk:["fulham"],                ak:["brighton"]},
+  ipswich: {lg:"eng.1", home:"Ipswich",    away:"Brentford",   time:"16:00", hk:["ipswich"],               ak:["brentford"]},
+  spurs:   {lg:"eng.1", home:"Tottenham",  away:"Bournemouth", time:"16:00", hk:["tottenham","spurs"],     ak:["bournemouth"]},
+  hull:    {lg:"eng.1", home:"Hull",       away:"Liverpool",   time:"18:30", hk:["hull"],                  ak:["liverpool"]},
+  newc:    {lg:"eng.1", home:"Newcastle",  away:"Man City",    time:"21:00", hk:["newcastle"],             ak:["manchester city","man city"]}
+};
+
+const DEFAULT_COUPONS = [
+  {id:"k1", name:"Kupong 1 – «Favorittene»", stake:50, sels:[
+    {m:"fulham",  t:"1x2", pick:"B",  odds:1.87},
+    {m:"ipswich", t:"1x2", pick:"B",  odds:1.76},
+    {m:"hull",    t:"1x2", pick:"B",  odds:1.53},
+    {m:"spurs",   t:"dc",  pick:"1X", odds:1.33},
+    {m:"everton", t:"1x2", pick:"H",  odds:2.00},
+    {m:"newc",    t:"dc",  pick:"X2", odds:1.25}
+  ]},
+  {id:"k2", name:"Kupong 2 – «Få mål og overraskelser»", stake:30, sels:[
+    {m:"hull",    t:"dc",  pick:"1X", odds:2.30},
+    {m:"newc",    t:"dc",  pick:"1X", odds:1.91},
+    {m:"everton", t:"under", line:2.5, odds:1.70},
+    {m:"ipswich", t:"under", line:2.5, odds:2.45},
+    {m:"fulham",  t:"under", line:3.5, odds:1.36},
+    {m:"spurs",   t:"1x2", pick:"U",  odds:3.60}
+  ]},
+  {id:"k3", name:"Kupong 3 – Langskudd", stake:20, sels:[
+    {m:"newc",    t:"1x2", pick:"U",  odds:3.90},
+    {m:"everton", t:"1x2", pick:"U",  odds:3.50},
+    {m:"fulham",  t:"1x2", pick:"U",  odds:3.80},
+    {m:"hull",    t:"under", line:2.5, odds:2.25},
+    {m:"ipswich", t:"teamover", side:"B", line:1.5, odds:1.65},
+    {m:"spurs",   t:"1x2", pick:"B",  odds:3.25}
+  ]}
+];
+
+const STATUS_TEXT = {
+  "won":"✓ Inne", "lost":"✗ Tapt", "live-yes":"▲ Går inn nå",
+  "live-no":"▼ Mangler", "pending":"• Ikke startet", "off":"– Ikke spilt"
+};
+
+/* ---------- state ---------- */
+let coupons = JSON.parse(JSON.stringify(DEFAULT_COUPONS));
+coupons.forEach(c => c.sels.forEach(s => s.on = true));
+const matchState = {};
+Object.keys(MATCHES).forEach(id => matchState[id] = {auto:null, manual:{on:false, h:0, a:0, state:"in"}});
+let paused = false, timer = null, countdown = REFRESH_SECONDS, lastCouponStatus = {};
+
+function load(){
+  try{
+    const raw = localStorage.getItem(STORE_KEY);
+    if(!raw) return;
+    const d = JSON.parse(raw);
+    if(d.coupons){
+      d.coupons.forEach(saved => {
+        const c = coupons.find(x => x.id === saved.id);
+        if(!c) return;
+        if(typeof saved.stake === "number") c.stake = saved.stake;
+        (saved.sels||[]).forEach((ss,i) => {
+          if(!c.sels[i]) return;
+          if(typeof ss.odds === "number") c.sels[i].odds = ss.odds;
+          if(typeof ss.on === "boolean") c.sels[i].on = ss.on;
+        });
+      });
+    }
+    if(d.manual){
+      Object.keys(d.manual).forEach(id => { if(matchState[id]) matchState[id].manual = d.manual[id]; });
+    }
+  }catch(e){}
+}
+function save(){
+  try{
+    const manual = {};
+    Object.keys(matchState).forEach(id => manual[id] = matchState[id].manual);
+    localStorage.setItem(STORE_KEY, JSON.stringify({
+      coupons: coupons.map(c => ({id:c.id, stake:c.stake, sels:c.sels.map(s => ({odds:s.odds, on:s.on}))})),
+      manual
+    }));
+  }catch(e){}
+}
+
+/* ---------- helpers ---------- */
+const norm = s => (s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
+const fmtNum = (n, d=2) => n.toLocaleString("nb-NO",{minimumFractionDigits:d, maximumFractionDigits:d});
+const fmtKr = n => Math.round(n).toLocaleString("nb-NO") + " kr";
+const matchName = id => `${MATCHES[id].home} – ${MATCHES[id].away}`;
+
+function selLabel(s){
+  const m = MATCHES[s.m];
+  if(s.t === "over") return `Over ${fmtNum(s.line,1)} mål`;
+  if(s.t === "btts") return "Begge lag scorer – ja";
+  if(s.t === "1x2"){
+    if(s.pick === "H") return `H – ${m.home} vinner`;
+    if(s.pick === "U") return "U – uavgjort";
+    return `B – ${m.away} vinner`;
+  }
+  if(s.t === "bttsno") return "Begge lag scorer – nei";
+  if(s.t === "under") return `Under ${fmtNum(s.line,1)} mål`;
+  if(s.t === "teamover") return `${s.side === "H" ? m.home : m.away} scorer over ${fmtNum(s.line,1)} mål`;
+  if(s.t === "dc") return s.pick === "X2" ? `X2 – ${m.away} eller uavgjort` : `1X – ${m.home} eller uavgjort`;
+  if(s.t === "hcp"){ const team = s.side === "H" ? m.home : m.away; return `${team} −${s.line} (handikap, må vinne med ${s.line+1}+)`; }
+  return "";
+}
+
+function effective(id){
+  const st = matchState[id];
+  if(st.manual.on) return {state:st.manual.state, h:+st.manual.h||0, a:+st.manual.a||0, detail:"Manuelt registrert", src:"manual"};
+  if(st.auto) return Object.assign({src:"auto"}, st.auto);
+  return {state:"pre", h:0, a:0, detail:"", src:"none"};
+}
+
+function evalSel(s){
+  if(!s.on) return "off";
+  const g = effective(s.m);
+  if(g.state === "pre") return "pending";
+  const done = g.state === "post";
+  const tot = g.h + g.a;
+  if(s.t === "over"){
+    if(tot > s.line) return "won";
+    return done ? "lost" : "live-no";
+  }
+  if(s.t === "btts"){
+    if(g.h > 0 && g.a > 0) return "won";
+    return done ? "lost" : "live-no";
+  }
+  if(s.t === "under"){
+    if(tot > s.line) return "lost";
+    return done ? "won" : "live-yes";
+  }
+  if(s.t === "teamover"){
+    const tg = s.side === "H" ? g.h : g.a;
+    if(tg > s.line) return "won";
+    return done ? "lost" : "live-no";
+  }
+  if(s.t === "bttsno"){
+    if(g.h > 0 && g.a > 0) return "lost";
+    return done ? "won" : "live-yes";
+  }
+  let ok;
+  if(s.t === "1x2"){
+    const res = g.h > g.a ? "H" : g.h < g.a ? "B" : "U";
+    ok = res === s.pick;
+  } else if(s.t === "dc"){
+    ok = s.pick === "X2" ? g.h <= g.a : g.h >= g.a;
+  } else if(s.t === "hcp"){
+    ok = (s.side === "H" ? g.h - g.a : g.a - g.h) > s.line;
+  }
+  if(done) return ok ? "won" : "lost";
+  return ok ? "live-yes" : "live-no";
+}
+
+function couponSummary(c){
+  const st = c.sels.map(evalSel);
+  const active = c.sels.filter(s => s.on);
+  const odds = active.reduce((p,s) => p * (s.odds||1), 1);
+  const payout = c.stake * odds;
+  const cnt = k => st.filter(x => x === k).length;
+  let overall, text;
+  if(active.length === 0){ overall = "off"; text = "Ingen valg"; }
+  else if(cnt("lost") > 0){ overall = "lost"; text = "✗ Tapt"; }
+  else if(cnt("won") === active.length){ overall = "won"; text = "✓ VUNNET!"; }
+  else if(cnt("live-no") === 0 && cnt("pending") < active.length){ overall = "live-yes"; text = "▲ I rute"; }
+  else if(cnt("pending") === active.length){ overall = "pending"; text = "• Ikke startet"; }
+  else { overall = "live-no"; text = "▼ Lever, men mangler noe"; }
+  const parts = [`${cnt("won")} av ${active.length} inne`];
+  if(cnt("live-yes")) parts.push(`${cnt("live-yes")} går inn nå`);
+  if(cnt("live-no")) parts.push(`${cnt("live-no")} mangler`);
+  if(cnt("pending")) parts.push(`${cnt("pending")} ikke startet`);
+  if(cnt("lost")) parts.push(`${cnt("lost")} tapt`);
+  return {st, odds, payout, overall, text, detail:parts.join(" · ")};
+}
+
+/* ---------- build DOM once ---------- */
+const refs = {coupons:{}, matches:{}};
+
+function el(tag, attrs={}, ...kids){
+  const e = document.createElement(tag);
+  for(const [k,v] of Object.entries(attrs)){
+    if(k === "class") e.className = v;
+    else if(k === "text") e.textContent = v;
+    else e.setAttribute(k, v);
+  }
+  kids.forEach(k => e.append(k));
+  return e;
+}
+
+function buildCoupons(){
+  const root = document.getElementById("coupons");
+  coupons.forEach((c, ci) => {
+    const r = {rows:[]};
+    const titleId = `${c.id}-title`;
+    const sec = el("section", {class:"coupon", "aria-labelledby":titleId});
+    r.badge = el("span", {class:"badge s-pending"});
+    sec.append(el("div", {class:"coupon-head"}, el("h3", {id:titleId, text:c.name}), r.badge));
+    r.detail = el("p", {class:"muted"});
+    sec.append(r.detail);
+
+    const stakeIn = el("input", {type:"number", min:"0", step:"1", id:`${c.id}-stake`, inputmode:"decimal"});
+    stakeIn.value = c.stake;
+    stakeIn.addEventListener("input", () => { c.stake = parseFloat(stakeIn.value.replace(",", ".")) || 0; save(); render(); });
+    r.oddsOut = el("strong"); r.payOut = el("strong");
+    sec.append(el("div", {class:"meta"},
+      el("label", {for:`${c.id}-stake`}, "Innsats (kr)", stakeIn),
+      el("span", {}, "Totalodds: ", r.oddsOut),
+      el("span", {}, "Mulig utbetaling: ", r.payOut)
+    ));
+
+    const table = el("table");
+    table.append(el("caption", {text:`Valg på ${c.name}`}));
+    const thead = el("thead");
+    const htr = el("tr");
+    ["Spilt","Kamp","Valg","Odds","Stilling","Status"].forEach(h => htr.append(el("th", {scope:"col", text:h})));
+    thead.append(htr); table.append(thead);
+    const tbody = el("tbody");
+    c.sels.forEach((s, si) => {
+      const tr = el("tr");
+      const desc = `${matchName(s.m)}, ${selLabel(s)}, ${c.name}`;
+      const onBox = el("input", {type:"checkbox", "aria-label":`Spilt: ${desc}`});
+      onBox.checked = s.on;
+      onBox.addEventListener("change", () => { s.on = onBox.checked; save(); render(); });
+      const oddsIn = el("input", {type:"number", min:"1", step:"0.01", inputmode:"decimal", "aria-label":`Odds for ${desc}`});
+      oddsIn.value = s.odds.toFixed(2);
+      oddsIn.addEventListener("input", () => { const v = parseFloat(oddsIn.value.replace(",", ".")); s.odds = v >= 1 ? v : 1; save(); render(); });
+      const score = el("td", {class:"score"});
+      const status = el("span", {class:"badge s-pending"});
+      tr.append(el("td", {}, onBox), el("td", {text:matchName(s.m)}), el("td", {text:selLabel(s)}), el("td", {}, oddsIn), score, el("td", {}, status));
+      tbody.append(tr);
+      r.rows.push({tr, score, status});
+    });
+    table.append(tbody);
+    sec.append(el("div", {class:"table-scroll"}, table));
+    root.append(sec);
+    refs.coupons[c.id] = r;
+  });
+}
+
+function buildMatches(){
+  const root = document.getElementById("matches");
+  Object.entries(MATCHES).forEach(([id, m]) => {
+    const st = matchState[id];
+    const art = el("article", {class:"match", "aria-labelledby":`${id}-h`});
+    art.append(el("h3", {id:`${id}-h`, text:`${m.home} – ${m.away}`}));
+    art.append(el("p", {class:"muted", text:`${LEAGUE_NAMES[m.lg]} · avspark ${m.time}`}));
+    const big = el("p", {class:"big"});
+    const det = el("p", {});
+    const src = el("p", {class:"muted"});
+    art.append(big, det, src);
+
+    const fs = el("fieldset");
+    fs.append(el("legend", {text:"Manuell registrering"}));
+    const chk = el("input", {type:"checkbox", id:`${id}-man`});
+    chk.checked = st.manual.on;
+    fs.append(el("label", {for:`${id}-man`}, chk, " Overstyr live-data"));
+    const grid = el("div", {class:"manual-grid" + (st.manual.on ? "" : " hidden")});
+    const hIn = el("input", {type:"number", min:"0", step:"1", id:`${id}-mh`}); hIn.value = st.manual.h;
+    const aIn = el("input", {type:"number", min:"0", step:"1", id:`${id}-ma`}); aIn.value = st.manual.a;
+    const sel = el("select", {id:`${id}-ms`});
+    [["pre","Ikke startet"],["in","Pågår"],["post","Ferdig"]].forEach(([v,t]) => { const o = el("option", {value:v, text:t}); if(st.manual.state === v) o.selected = true; sel.append(o); });
+    grid.append(
+      el("label", {for:`${id}-mh`}, `Mål ${m.home}`, hIn),
+      el("label", {for:`${id}-ma`}, `Mål ${m.away}`, aIn),
+      el("label", {for:`${id}-ms`}, "Status", sel)
+    );
+    fs.append(grid);
+    const upd = () => {
+      st.manual = {on:chk.checked, h:parseInt(hIn.value)||0, a:parseInt(aIn.value)||0, state:sel.value};
+      grid.classList.toggle("hidden", !chk.checked);
+      save(); render();
+    };
+    chk.addEventListener("change", () => {
+      if(chk.checked && st.auto){ hIn.value = st.auto.h; aIn.value = st.auto.a; sel.value = st.auto.state; }
+      upd();
+    });
+    [hIn, aIn].forEach(i => i.addEventListener("input", upd));
+    sel.addEventListener("change", upd);
+    art.append(fs);
+    root.append(art);
+    refs.matches[id] = {big, det, src};
+  });
+}
+
+/* ---------- render ---------- */
+function stateText(g, id){
+  if(g.state === "pre") return `Ikke startet (${MATCHES[id].time})`;
+  if(g.state === "post") return "Ferdig";
+  return g.detail ? `Pågår · ${g.detail}` : "Pågår";
+}
+
+function render(){
+  Object.keys(MATCHES).forEach(id => {
+    const g = effective(id), r = refs.matches[id];
+    r.big.textContent = g.state === "pre" ? "– : –" : `${g.h} – ${g.a}`;
+    r.det.textContent = stateText(g, id);
+    r.src.textContent = g.src === "manual" ? "Kilde: manuelt registrert" : g.src === "auto" ? "Kilde: ESPN live" : "Ikke funnet i live-data ennå";
+  });
+
+  let totStake = 0, totLive = 0, totWon = 0;
+  const announcements = [];
+  coupons.forEach(c => {
+    const s = couponSummary(c), r = refs.coupons[c.id];
+    r.badge.className = `badge s-${s.overall}`;
+    r.badge.textContent = s.text;
+    r.detail.textContent = s.detail;
+    r.oddsOut.textContent = fmtNum(s.odds);
+    r.payOut.textContent = fmtKr(s.payout);
+    c.sels.forEach((sel, i) => {
+      const g = effective(sel.m), row = r.rows[i], k = s.st[i];
+      row.tr.classList.toggle("off", !sel.on);
+      row.score.textContent = g.state === "pre" ? MATCHES[sel.m].time : `${g.h}–${g.a}${g.state === "post" ? " (slutt)" : ""}`;
+      row.status.className = `badge s-${k}`;
+      row.status.textContent = STATUS_TEXT[k];
+    });
+    totStake += c.stake;
+    if(s.overall === "won") totWon += s.payout;
+    else if(s.overall !== "lost" && s.overall !== "off") totLive += s.payout;
+    if(lastCouponStatus[c.id] && lastCouponStatus[c.id] !== s.overall) announcements.push(`${c.name}: ${s.text}`);
+    lastCouponStatus[c.id] = s.overall;
+  });
+  document.getElementById("totStake").textContent = fmtKr(totStake);
+  document.getElementById("totLive").textContent = fmtKr(totLive);
+  document.getElementById("totWon").textContent = fmtKr(totWon);
+  if(announcements.length) document.getElementById("announcer").textContent = announcements.join(". ");
+}
+
+/* ---------- live data ---------- */
+async function fetchLeague(lg){
+  const base = `https://site.api.espn.com/apis/site/v2/sports/soccer/${lg}/scoreboard`;
+  let res = await fetch(`${base}?dates=${DATE}`, {cache:"no-store"});
+  if(!res.ok) throw new Error(`HTTP ${res.status}`);
+  let data = await res.json();
+  if(!data.events || data.events.length === 0){
+    res = await fetch(base, {cache:"no-store"});
+    if(res.ok) data = await res.json();
+  }
+  return data.events || [];
+}
+
+function applyEvents(lg, events){
+  Object.entries(MATCHES).filter(([,m]) => m.lg === lg).forEach(([id, m]) => {
+    for(const ev of events){
+      const comp = ev.competitions && ev.competitions[0];
+      if(!comp) continue;
+      const home = comp.competitors.find(c => c.homeAway === "home");
+      const away = comp.competitors.find(c => c.homeAway === "away");
+      if(!home || !away) continue;
+      const hn = norm([home.team.displayName, home.team.shortDisplayName, home.team.name].join(" "));
+      const an = norm([away.team.displayName, away.team.shortDisplayName, away.team.name].join(" "));
+      if(m.hk.some(k => hn.includes(k)) && m.ak.some(k => an.includes(k))){
+        const t = (ev.status && ev.status.type) || {};
+        const state = t.state === "in" || t.state === "post" ? t.state : "pre";
+        matchState[id].auto = {
+          state, h: parseInt(home.score)||0, a: parseInt(away.score)||0,
+          detail: t.shortDetail || (ev.status && ev.status.displayClock) || ""
+        };
+        break;
+      }
+    }
+  });
+}
+
+async function refresh(){
+  const line = document.getElementById("statusLine");
+  line.textContent = "Henter livescore …";
+  const leagues = [...new Set(Object.values(MATCHES).map(m => m.lg))];
+  const results = await Promise.allSettled(leagues.map(fetchLeague));
+  const failed = [];
+  results.forEach((r, i) => { if(r.status === "fulfilled") applyEvents(leagues[i], r.value); else failed.push(LEAGUE_NAMES[leagues[i]]); });
+  render();
+  const time = new Date().toLocaleTimeString("nb-NO");
+  if(failed.length === leagues.length){
+    line.className = "statusline err";
+    line.textContent = `Fikk ikke hentet livescore (${time}). Sjekk nettforbindelsen, eller registrer stillingen manuelt på hver kamp nedenfor.`;
+  } else {
+    line.className = "statusline" + (failed.length ? " err" : "");
+    line.textContent = `Live-data fra ESPN · sist oppdatert ${time}` + (failed.length ? ` · fikk ikke hentet: ${failed.join(", ")}` : "") + (paused ? " · automatisk oppdatering er pauset" : ` · oppdateres hvert ${REFRESH_SECONDS}. sekund`);
+  }
+}
+
+function schedule(){
+  clearInterval(timer);
+  if(!paused) timer = setInterval(refresh, REFRESH_SECONDS * 1000);
+}
+
+/* ---------- init ---------- */
+load();
+buildCoupons();
+buildMatches();
+render();
+refresh();
+schedule();
+
+document.getElementById("refreshBtn").addEventListener("click", refresh);
+document.getElementById("pauseBtn").addEventListener("click", e => {
+  paused = !paused;
+  e.currentTarget.setAttribute("aria-pressed", String(paused));
+  e.currentTarget.textContent = paused ? "Start automatisk oppdatering" : "Pause automatisk oppdatering";
+  schedule();
+  if(!paused) refresh();
+});
+document.getElementById("resetBtn").addEventListener("click", () => {
+  try{ localStorage.removeItem(STORE_KEY); }catch(e){}
+  location.reload();
+});
+</script>
+</body>
+</html>
